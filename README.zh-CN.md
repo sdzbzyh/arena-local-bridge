@@ -66,7 +66,7 @@ Cookie 等同密码，请勿分享；只粘贴 Arena 域名的 Cookie，不要�
 node bin/import-har-cookie.mjs --har /本机路径/fresh.har --email you@example.com
 ~~~
 
-脚本只从发往 `arena.ai` 的请求中选取最新认证 Cookie，经本机 Bridge 验证并加密保存，不会打印 Cookie。HAR 本身含有敏感会话数据：只在本机处理，绝不要提交或分享，导入后删除。**不要重复使用已公开的旧 HAR**；先撤销其中的 Arena 会话，再重新登录并导出新的 HAR。
+脚本只从发往 `arena.ai` 的请求中选取最新认证 Cookie，经本机 Bridge 验证并加密保存，不会打印 Cookie。Bridge 会周期性重新验证 OAuth Cookie，并在 Arena 仍接受刷新凭据时尝试续期；如果刷新凭据也过期，需要重新登录并导入新的 HAR。HAR 本身含有敏感会话数据：只在本机处理，绝不要提交或分享，导入后删除。**不要重复使用已公开的旧 HAR**；先撤销其中的 Arena 会话，再重新登录并导出新的 HAR。
 尚未登录账号也能打开 GUI；API 聊天仍需要可用的 Arena 账号。
 
 源码安装：

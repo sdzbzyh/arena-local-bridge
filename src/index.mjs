@@ -18,6 +18,7 @@ import { log } from "./util.mjs";
 import { requireSecret, restrictSecretFile, writeSecretFile } from "./secret.mjs";
 import { detectBrowser } from "./browser-detect.mjs";
 import { VERSION } from "./version.mjs";
+import { refreshAccountCredential, refreshPollIntervalMs } from "./account-auth.mjs";
 
 const STARTED_AT = Date.now();
 
@@ -111,7 +112,7 @@ async function main() {
     log.info("boot", "credential loaded; awaiting usability verification", {
       account: credential.email,
       cookieExpiry: credentials.expirySummary(credential),
-      autoRefresh: Boolean(credentials.loginSecretFor(credential)),
+      refreshMode: credentials.loginSecretFor(credential) ? "password" : "cookie",
     });
   }
 
@@ -148,14 +149,11 @@ async function main() {
       const account = credentials.selectNext(tried);
       if (!account) return null;
       const loginSecret = credentials.loginSecretFor(account);
-      if (!loginSecret?.password) {
-        log.warn("refresh", "no stored password; cannot verify account", { account: account.email });
-        credentials.disable(account.email, "no stored password for verification");
-        tried.push(account.email);
-        continue;
-      }
       try {
-        const result = await bridge.browser.login(loginSecret.email, loginSecret.password);
+        // Password accounts renew by signing in again. Google/OAuth accounts
+        // have no password, so validate their saved Arena cookie and let the
+        // site refresh its session from the refresh token when still available.
+        const result = await refreshAccountCredential(bridge.browser, account, loginSecret);
         if (!credentials.replaceCookie(result.email, result.cookieHeader, account)) {
           log.info("refresh", "ignored outdated account verification", { account: account.email });
           return null;
@@ -189,8 +187,8 @@ async function main() {
     })
     .catch((error) => log.error("boot", "account verification crashed", { error: error.message }));
 
-  // 8. Auto-refresh loop: re-login when the auth cookie approaches expiry
-  const refreshInterval = Math.max(60_000, config.refreshMarginSec * 1000);
+  // 8. Auto-refresh loop: revalidate short-lived OAuth cookies before expiry
+  const refreshInterval = refreshPollIntervalMs(config.refreshMarginSec);
   const refreshTimer = setInterval(async () => {
     const account = credentials.primary();
     if (!account) {
