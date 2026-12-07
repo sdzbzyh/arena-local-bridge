@@ -60,6 +60,13 @@ Windows 用户可从[发行页面](https://github.com/Gandhara2077/arena-local-b
 如果你的 Arena 账号使用 Google 登录，展开同一面板下方的 **使用 Google 登录的账号？改用 Cookie 验证**：
 先在浏览器登录 `arena.ai`，从开发者工具的 Network 请求复制发往 `arena.ai` 的 `Cookie` 请求头，粘贴并填写该 Arena 账号邮箱；Bridge 会验证 Cookie 对应的 Arena 身份后才保存。
 Cookie 等同密码，请勿分享；只粘贴 Arena 域名的 Cookie，不要粘贴 Google 域名 Cookie。验证后输入框会清空，凭据以加密形式保存在本机。
+如果不方便手动找请求头，可在已登录的 Chrome/Edge 开发者工具 Network 中重新录制并导出 HAR，然后在运行 Bridge 的机器上执行：
+
+~~~bash
+node bin/import-har-cookie.mjs --har /本机路径/fresh.har --email you@example.com
+~~~
+
+脚本只从发往 `arena.ai` 的请求中选取最新认证 Cookie，经本机 Bridge 验证并加密保存，不会打印 Cookie。HAR 本身含有敏感会话数据：只在本机处理，绝不要提交或分享，导入后删除。**不要重复使用已公开的旧 HAR**；先撤销其中的 Arena 会话，再重新登录并导出新的 HAR。
 尚未登录账号也能打开 GUI；API 聊天仍需要可用的 Arena 账号。
 
 源码安装：
