@@ -519,6 +519,47 @@ export function createServer({ bridge, config }) {
       }
     }
 
+    // Google OAuth accounts can be linked by importing an Arena session cookie
+    // captured in the user's own browser. Keep this route behind the same bridge
+    // key as password login and never echo/log the cookie or browser error text.
+    if (req.method === "POST" && url.pathname === "/api/accounts/cookie-login") {
+      let body;
+      try {
+        body = await readBody(req);
+      } catch (error) {
+        return json(res, Number(error.status || 400), { error: { message: "Invalid cookie login request body." } });
+      }
+      const email = typeof body?.email === "string" ? body.email.trim() : "";
+      const cookieHeader = typeof body?.cookieHeader === "string" ? body.cookieHeader : "";
+      if (!body || typeof body !== "object" || Array.isArray(body) ||
+          email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+          !cookieHeader || cookieHeader.length > 100_000) {
+        return json(res, 400, { error: { message: "A valid email and Arena Cookie header are required." } });
+      }
+      try {
+        bridge.credentials.assertWritable();
+      } catch (error) {
+        return json(res, 409, { error: { message: error.message, code: "credentials_unreadable" } });
+      }
+      if (accountLoginPending) {
+        return json(res, 409, { error: { message: "An Arena login is already in progress. Please wait." } });
+      }
+      accountLoginPending = true;
+      try {
+        const result = await bridge.browser.loginWithCookie(email, cookieHeader);
+        bridge.credentials.upsert({ email: result.email, cookieHeader: result.cookieHeader });
+        bridge.readyAccounts.add(result.email.toLowerCase());
+        return json(res, 200, { ok: true, account: { email: result.email }, accounts: accountsWithQuota() });
+      } catch {
+        log.warn("server", "Arena cookie login failed");
+        return json(res, 401, {
+          error: { message: "Cookie 登录验证失败。请确认 Cookie 尚未过期，并且与填写的 Arena 邮箱属于同一账号。" },
+        });
+      } finally {
+        accountLoginPending = false;
+      }
+    }
+
     // Local MCP by default, with an explicitly selected legacy compatibility path.
     if (url.pathname === "/api/mcp/status") {
       return json(res, 200, await mcp.status());

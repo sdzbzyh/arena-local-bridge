@@ -57,6 +57,9 @@ Windows 用户可从[发行页面](https://github.com/Gandhara2077/arena-local-b
 **`arena-bridge-portable-1.1.0-win32-x64.zip`**，解压到可写目录，再双击 **`ArenaLocalBridge.exe`**。
 启动器会运行包内的 Node，并在 HTTP 健康检查成功后打开本地 GUI。首次使用时，在 **模型归档 / 连接** 页的
 **账号额度** 面板填写 Arena 邮箱与密码，点击 **登录并保存 / Sign in** 完成登录。
+如果你的 Arena 账号使用 Google 登录，展开同一面板下方的 **使用 Google 登录的账号？改用 Cookie 验证**：
+先在浏览器登录 `arena.ai`，从开发者工具的 Network 请求复制发往 `arena.ai` 的 `Cookie` 请求头，粘贴并填写该 Arena 账号邮箱；Bridge 会验证 Cookie 对应的 Arena 身份后才保存。
+Cookie 等同密码，请勿分享；只粘贴 Arena 域名的 Cookie，不要粘贴 Google 域名 Cookie。验证后输入框会清空，凭据以加密形式保存在本机。
 尚未登录账号也能打开 GUI；API 聊天仍需要可用的 Arena 账号。
 
 源码安装：

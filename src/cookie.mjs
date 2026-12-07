@@ -21,6 +21,29 @@ export function cookieHeaderToObjects(raw) {
   return cookies;
 }
 
+/** Validate and normalize an Arena Cookie header before it enters the credential store. */
+export function validateArenaCookieHeader(raw) {
+  const supplied = String(raw ?? "").trim();
+  const header = supplied.replace(/^cookie:\s*/i, "");
+  if (!header) throw new Error("请粘贴 Arena 的 Cookie 请求头。");
+  if (header.length > 100_000 || /[\r\n\0]/.test(header)) {
+    throw new Error("Cookie 格式无效或长度超限。");
+  }
+  const segments = header.split(";").map((part) => part.trim());
+  if (segments.some((part) => !part || part.indexOf("=") < 1)) {
+    throw new Error("Cookie 格式无效，请粘贴 name=value; name2=value2 格式。");
+  }
+  const cookies = cookieHeaderToObjects(header);
+  if (!cookies.length || cookies.some(({ name, value }) => !name || /[;=\s]/.test(name) || /[\r\n\0]/.test(value))) {
+    throw new Error("Cookie 格式无效，请粘贴 name=value; name2=value2 格式。");
+  }
+  const authCookies = cookies.filter(({ name, value }) => name === AUTH_PREFIX && value || /^arena-auth-prod-v1\.\d+$/.test(name) && value);
+  if (!authCookies.length) {
+    throw new Error(`Cookie 中未找到 ${AUTH_PREFIX} 登录凭据；请确认复制的是 arena.ai 的 Cookie，而不是 Google 域名 Cookie。`);
+  }
+  return cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
+}
+
 export function cookieObjectsToHeader(objects) {
   const list = Array.isArray(objects) ? objects : [];
   return list.map((c) => `${c.name}=${c.value}`).join("; ");

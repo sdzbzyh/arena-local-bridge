@@ -6,6 +6,7 @@ import {
   getAuthValue,
   authExpiryMs,
   secondsToExpiry,
+  validateArenaCookieHeader,
 } from "../src/cookie.mjs";
 
 test("cookieHeaderToObjects splits header into Playwright objects", () => {
@@ -17,6 +18,18 @@ test("cookieHeaderToObjects splits header into Playwright objects", () => {
   assert.equal(objects[0].domain, "arena.ai");
   assert.equal(objects[0].secure, true);
   assert.equal(cookieObjectsToHeader(objects), header);
+});
+
+test("validateArenaCookieHeader accepts normal and chunked Arena auth cookies", () => {
+  assert.equal(validateArenaCookieHeader(" arena-auth-prod-v1=token; other=x=y "), "arena-auth-prod-v1=token; other=x=y");
+  assert.equal(validateArenaCookieHeader("Cookie: arena-auth-prod-v1=token; other=x"), "arena-auth-prod-v1=token; other=x");
+  assert.equal(validateArenaCookieHeader("arena-auth-prod-v1.0=AB; arena-auth-prod-v1.1=CD"), "arena-auth-prod-v1.0=AB; arena-auth-prod-v1.1=CD");
+});
+
+test("validateArenaCookieHeader rejects missing auth, malformed pairs, and control characters", () => {
+  for (const value of ["", "other=token", "arena-auth-prod-v1=token; malformed", "arena-auth-prod-v1=token\nInjected=x"]) {
+    assert.throws(() => validateArenaCookieHeader(value), /Cookie|未找到/);
+  }
 });
 
 test("getAuthValue joins chunked auth cookie", () => {

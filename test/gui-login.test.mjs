@@ -32,7 +32,7 @@ async function openGui({ fail = false } = {}) {
       const body = opts.body ? JSON.parse(opts.body) : null;
       calls.push({ route, body, headers: opts.headers || {} });
       let data;
-      if (route === "/api/accounts/login") {
+      if (route === "/api/accounts/login" || route === "/api/accounts/cookie-login") {
         if (fail) data = { ok: false, error: { message: "Check your account and browser." } };
         else { accounts = [{ email: body.email, priority: 1 }]; data = { ok: true, account: { email: body.email } }; }
       } else if (route === "/api/status") data = { apiKey: "gui-test-key", origin: "http://127.0.0.1:20140", accounts };
@@ -71,4 +71,19 @@ test("a failed first-run form submission shows the server recovery message and a
   assert.match(gui.get("accountLoginStatus").textContent, /Check your account and browser/);
   assert.equal(gui.get("accountPassword").value, "");
   assert.equal(gui.get("accountLogin").disabled, false);
+});
+
+test("Google OAuth cookie form sends the account identity and clears the secret after verification", async () => {
+  const gui = await openGui();
+  assert.ok(gui.get("accountCookieForm"), "the cookie import form must exist");
+  gui.get("accountEmail").value = "oauth@test.local";
+  gui.get("accountCookie").value = "arena-auth-prod-v1=synthetic-secret";
+  await gui.get("accountCookieForm").fire("submit");
+  const login = gui.calls.find((call) => call.route === "/api/accounts/cookie-login");
+  assert.ok(login, "cookie form must call the authenticated cookie verification route");
+  assert.equal(login.headers.Authorization, "Bearer gui-test-key");
+  assert.deepEqual(login.body, { email: "oauth@test.local", cookieHeader: "arena-auth-prod-v1=synthetic-secret" });
+  assert.equal(gui.get("accountCookie").value, "");
+  assert.equal(gui.get("accountCookieLogin").disabled, false);
+  assert.match(gui.get("accountCookieStatus").textContent, /验证成功/);
 });

@@ -2,7 +2,7 @@
 // Playwright, plus reCAPTCHA v3 token generation. Fully standalone.
 import { createRequire } from "node:module";
 import { retry, log, sleep } from "./util.mjs";
-import { cookieHeaderToObjects } from "./cookie.mjs";
+import { cookieHeaderToObjects, validateArenaCookieHeader } from "./cookie.mjs";
 import { installProbe } from "./probe/index.mjs";
 
 const require = createRequire(import.meta.url);
@@ -507,6 +507,42 @@ export class ArenaBrowser {
         .map((c) => `${c.name}=${c.value}`)
         .join("; ");
       return { email, cookieHeader, password };
+    } finally {
+      await context.close().catch(() => undefined);
+    }
+  }
+
+  /**
+   * Import a session cookie obtained after a Google/OAuth sign-in in the user's
+   * own browser. The token is only persisted after Arena confirms the account
+   * identity through /agent; a syntactically valid cookie is not sufficient.
+   */
+  async loginWithCookie(email, rawCookieHeader) {
+    const normalizedEmail = String(email ?? "").trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
+      throw new Error("请输入有效的 Arena 账号邮箱。");
+    }
+    const cookieHeader = validateArenaCookieHeader(rawCookieHeader);
+    const browser = await this.launch();
+    const context = await browser.newContext({ userAgent: this.userAgent });
+    try {
+      await context.addCookies(cookieHeaderToObjects(cookieHeader));
+      const page = await context.newPage();
+      await page.goto("https://arena.ai/", { waitUntil: "domcontentloaded", timeout: 60_000 });
+      if (!(await this.sessionIsUsable(page, normalizedEmail))) {
+        throw Object.assign(
+          new Error("Arena 未接受此 Cookie，或 Cookie 对应的账号邮箱与填写的邮箱不一致。"),
+          { code: "cookie_not_usable" }
+        );
+      }
+      const cookies = await context.cookies("https://arena.ai");
+      const savedCookieHeader = cookies
+        .filter((cookie) => cookie.domain.endsWith("arena.ai"))
+        .map((cookie) => `${cookie.name}=${cookie.value}`)
+        .join("; ");
+      // Keep the verified account email (normalized only for validation), rather
+      // than trusting identity data from a client-provided cookie string.
+      return { email: normalizedEmail, cookieHeader: savedCookieHeader };
     } finally {
       await context.close().catch(() => undefined);
     }
