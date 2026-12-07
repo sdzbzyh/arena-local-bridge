@@ -12,6 +12,9 @@ dist/
 .env.*
 !.env.example
 
+# 浏览器网络归档可能包含活动会话 Cookie，严禁提交
+*.har
+
 # 加密后的邮箱密码 + cookie
 credentials.json
 creds.json
