@@ -443,6 +443,17 @@
             </div>
             <div class="hint" style="margin-top:6px">凭据会加密保存在本机；登录成功后即可使用账号。</div>
           </form>
+          <details style="margin-top:12px">
+            <summary style="cursor:pointer;color:var(--accent-deep);font-weight:600">使用 Google 登录的账号？改用 Cookie 验证</summary>
+            <form id="accountCookieForm" method="post" action="/api/accounts/cookie-login" style="margin-top:10px">
+              <div class="field"><label for="accountCookie">Arena Cookie 请求头</label><textarea id="accountCookie" name="cookieHeader" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="arena-auth-prod-v1=...; 其他 Cookie=..."></textarea></div>
+              <div class="row">
+                <button class="btn-ghost" id="accountCookieLogin" type="submit">验证 Cookie 并保存</button>
+                <span class="muted" id="accountCookieStatus" role="status" aria-live="polite"></span>
+              </div>
+              <div class="hint">先在浏览器中用 Google 登录 <code>arena.ai</code>，再从开发者工具的 Network 请求中复制发往 <code>arena.ai</code> 的 <code>Cookie</code> 请求头（或从站点存储中复制 <code>arena-auth-prod-v1</code> 及其分块）。填写上方 Arena 账号邮箱。系统会在保存前实际验证账号身份；仅提交 Arena 域名 Cookie，不要提交 Google 域名 Cookie。Cookie 等同密码，请勿分享；验证后输入框会清空，凭据仅加密保存在本机。</div>
+            </form>
+          </details>
         </section>
 
         <section class="panel">
@@ -1124,6 +1135,29 @@ async function loginAccount(event) {
   }
 }
 
+async function loginWithCookie(event) {
+  event.preventDefault();
+  const button = $("#accountCookieLogin");
+  const status = $("#accountCookieStatus");
+  if (button.disabled) return;
+  button.disabled = true;
+  status.textContent = "正在验证 Cookie 与账号身份…";
+  try {
+    const result = await keyPost("/api/accounts/cookie-login", {
+      email: $("#accountEmail").value.trim(),
+      cookieHeader: $("#accountCookie").value,
+    });
+    if (!result.ok) throw new Error(result.error?.message || "Cookie 验证失败，请重试。");
+    status.textContent = "Cookie 验证成功，凭据已加密保存。";
+    await render();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    $("#accountCookie").value = "";
+    button.disabled = false;
+  }
+}
+
 async function refreshQuota(btn) {
   const html = btn.innerHTML;
   btn.disabled = true;
@@ -1420,6 +1454,7 @@ $("#selAll").addEventListener("click", () => selectAll(true));
 $("#selNone").addEventListener("click", () => selectAll(false));
 $("#quotaRefresh").addEventListener("click", () => refreshQuota($("#quotaRefresh")));
 $("#accountLoginForm").addEventListener("submit", loginAccount);
+$("#accountCookieForm").addEventListener("submit", loginWithCookie);
 $("#selDel").addEventListener("click", () => deleteSessions([...SELECTED]));
 $("#selAll2").addEventListener("click", () => selectAll(true));
 $("#selNone2").addEventListener("click", () => selectAll(false));

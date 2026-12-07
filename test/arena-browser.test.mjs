@@ -23,6 +23,36 @@ const B = { email: "b@example.com", cookieHeader: "arena-auth-prod-v1=b", update
 
 // ── the decision itself ─────────────────────────────────────────────────────
 
+test("loginWithCookie validates and stores only an Arena-verified cookie account", async () => {
+  const browser = new ArenaBrowser({});
+  const context = {
+    cookiesAdded: [], closed: false,
+    addCookies: async (cookies) => context.cookiesAdded.push(...cookies),
+    newPage: async () => ({ goto: async () => {} }),
+    cookies: async () => [{ name: "arena-auth-prod-v1", value: "verified", domain: ".arena.ai" }],
+    close: async () => { context.closed = true; },
+  };
+  browser.launch = async () => ({ newContext: async () => context });
+  browser.sessionIsUsable = async (_page, email) => email === "google@example.com";
+  const result = await browser.loginWithCookie(" google@example.com ", "arena-auth-prod-v1=raw-token; other=x");
+  assert.deepEqual(result, { email: "google@example.com", cookieHeader: "arena-auth-prod-v1=verified" });
+  assert.equal(context.cookiesAdded[0].value, "raw-token");
+  assert.equal(context.closed, true);
+});
+
+test("loginWithCookie rejects an account identity mismatch and closes its temporary context", async () => {
+  const browser = new ArenaBrowser({});
+  let closed = false;
+  const context = {
+    addCookies: async () => {}, newPage: async () => ({ goto: async () => {} }),
+    close: async () => { closed = true; },
+  };
+  browser.launch = async () => ({ newContext: async () => context });
+  browser.sessionIsUsable = async () => false;
+  await assert.rejects(browser.loginWithCookie("google@example.com", "arena-auth-prod-v1=raw-token"), /邮箱/);
+  assert.equal(closed, true);
+});
+
 test("contextAction: creates when the Account has no context yet", () => {
   assert.equal(contextAction({ hasContext: false }), "create");
   // A dirty flag with no context still just means "create".
